@@ -1,0 +1,30 @@
+name: Bug report
+ description: Report an issue with the project or its documentation
+ title: "[Bug]: "
+ labels: ["bug"]
+ body:
+  - type: markdown
+    attributes:
+      value: "Please do not attach APKs, private data, credentials, or third-party materials unless you have permission to share them."
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly.
+      placeholder: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include Android version and device details if relevant. Do not include personal or sensitive data.
+    validations:
+      required: false
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: 1. ...
+    validations:
+      required: false

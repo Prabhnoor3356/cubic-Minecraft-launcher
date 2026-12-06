@@ -1,19 +1,24 @@
 # Cubic Minecraft Launcher
 
-A Minecraft launcher project for managing and launching Minecraft game instances.
+An Android launcher project based on a manually modified APK. This repository is currently a documentation and project-tracking space; it does not yet include the Android source code or a reproducible build setup.
 
-## Status
+## Project status
 
-This repository is currently in an early stage. Features, setup instructions, and supported platforms will be documented as development progresses.
+- Platform: Android
+- Current form: manually modified APK
+- Source code and build instructions: not available in this repository yet
+- Original project attribution and redistribution permissions: not yet documented
 
-## Getting Started
+## Important
 
-No build or installation instructions are available yet. Please check back after the project setup is finalized.
+Do not upload or redistribute the original APK, modified APKs, extracted assets, signing keys, or other third-party materials unless you have the rights and permission to do so. Please identify and credit the original creator and check their terms before sharing modifications.
+
+This repository is not affiliated with Mojang or Microsoft. Minecraft is a trademark of Microsoft.
 
 ## Contributing
 
-Contributions are welcome once the project structure and development workflow are established. Please open an issue to discuss proposed changes.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the current contribution guidelines. Since source code and a reproducible build process are not available here, contributions should focus on documentation and project clarification for now.
 
 ## License
 
-A license has not been added yet. Please contact the repository owner before using or distributing the project.
+No license has been selected. Until one is added, do not assume that this repository or any third-party materials in it may be reused, modified, or redistributed.
