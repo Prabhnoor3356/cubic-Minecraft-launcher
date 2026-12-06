@@ -1,0 +1,72 @@
+name: Build APK from release source ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing the source ZIP
+        required: true
+        default: cubic
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download and extract source ZIP
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ZIP_NAME: Cubiq-Launcher-DiscordRPC-merged.zip
+        run: |
+          mkdir -p "$RUNNER_TEMP/source-zip" "$RUNNER_TEMP/source"
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "$ZIP_NAME" \
+            --dir "$RUNNER_TEMP/source-zip"
+          unzip "$RUNNER_TEMP/source-zip/$ZIP_NAME" -d "$RUNNER_TEMP/source"
+
+      - name: Build debug APK
+        run: |
+          gradle_file="$(find "$RUNNER_TEMP/source" -type f -name gradlew -print -quit)"
+          if [ -z "$gradle_file" ]; then
+            echo "No Gradle wrapper (gradlew) found in the ZIP."
+            exit 1
+          fi
+
+          project_dir="$(dirname "$gradle_file")"
+          chmod +x "$gradle_file"
+          cd "$project_dir"
+          ./gradlew --no-daemon assembleDebug
+
+          mkdir -p "$RUNNER_TEMP/apks"
+          find "$project_dir" -type f -path '*/build/outputs/apk/*/*.apk' \
+            -exec cp '{}' "$RUNNER_TEMP/apks/" \;
+
+          if [ -z "$(ls -A "$RUNNER_TEMP/apks")" ]; then
+            echo "Build finished but no APK was found."
+            exit 1
+          fi
+
+      - name: Upload APKs as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apks
+          path: ${{ runner.temp }}/apks/*.apk
+
+      - name: Attach APKs to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/apks/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
