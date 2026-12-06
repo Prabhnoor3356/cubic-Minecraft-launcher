@@ -29,11 +29,6 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RELEASE_TAG: ${{ inputs.release_tag || 'cubic' }}
       ZIP_NAME: Cubiq-Launcher-DiscordRPC-merged.zip
-      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
-      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-      DISCORD_APPLICATION_ID: ${{ secrets.DISCORD_APPLICATION_ID }}
 
     steps:
       - name: Set up JDK 21
@@ -67,7 +62,21 @@ jobs:
           unzip -q "$RUNNER_TEMP/source-zip/$ZIP_NAME" -d "$RUNNER_TEMP/source"
 
       - name: Build Release APK (${{ matrix.arch }})
+        env:
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+          SECRET_CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          SECRET_DISCORD_APPLICATION_ID: ${{ secrets.DISCORD_APPLICATION_ID }}
         run: |
+          # Export optional build secrets only when non-empty so build.gradle.kts
+          # falls back to gradle.properties defaults and debugBuild signing when unset.
+          [ -n "${SECRET_STORE_PASSWORD:-}" ] && export STORE_PASSWORD="$SECRET_STORE_PASSWORD" || unset STORE_PASSWORD
+          [ -n "${SECRET_KEY_PASSWORD:-}" ] && export KEY_PASSWORD="$SECRET_KEY_PASSWORD" || unset KEY_PASSWORD
+          [ -n "${SECRET_OAUTH_CLIENT_ID:-}" ] && export OAUTH_CLIENT_ID="$SECRET_OAUTH_CLIENT_ID" || unset OAUTH_CLIENT_ID
+          [ -n "${SECRET_CURSEFORGE_API_KEY:-}" ] && export CURSEFORGE_API_KEY="$SECRET_CURSEFORGE_API_KEY" || unset CURSEFORGE_API_KEY
+          [ -n "${SECRET_DISCORD_APPLICATION_ID:-}" ] && export DISCORD_APPLICATION_ID="$SECRET_DISCORD_APPLICATION_ID" || unset DISCORD_APPLICATION_ID
+
           gradle_file="$(find "$RUNNER_TEMP/source" -type f -name gradlew -print -quit)"
           if [ -z "$gradle_file" ]; then
             echo "No Gradle wrapper (gradlew) found in the ZIP."
