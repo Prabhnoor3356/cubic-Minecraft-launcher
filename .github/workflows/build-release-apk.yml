@@ -1,0 +1,122 @@
+name: Build and Publish Release APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-release-apk.yml
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag containing the source ZIP and receiving the built APKs
+        required: true
+        default: cubic
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Release APK (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ["all", "arm64"]
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ inputs.release_tag || 'cubic' }}
+      ZIP_NAME: Cubiq-Launcher-DiscordRPC-merged.zip
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      DISCORD_APPLICATION_ID: ${{ secrets.DISCORD_APPLICATION_ID }}
+
+    steps:
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          add-job-summary: on-failure
+
+      - name: Download and extract source ZIP
+        run: |
+          mkdir -p "$RUNNER_TEMP/source-zip" "$RUNNER_TEMP/source"
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "$ZIP_NAME" \
+            --dir "$RUNNER_TEMP/source-zip"
+          unzip -q "$RUNNER_TEMP/source-zip/$ZIP_NAME" -d "$RUNNER_TEMP/source"
+
+      - name: Build Release APK (${{ matrix.arch }})
+        run: |
+          gradle_file="$(find "$RUNNER_TEMP/source" -type f -name gradlew -print -quit)"
+          if [ -z "$gradle_file" ]; then
+            echo "No Gradle wrapper (gradlew) found in the ZIP."
+            exit 1
+          fi
+
+          project_dir="$(dirname "$gradle_file")"
+          chmod +x "$gradle_file"
+          cd "$project_dir"
+
+          ./gradlew --no-daemon :CubiqLauncher:assembleRelease -Darch=${{ matrix.arch }}
+
+          mkdir -p "$RUNNER_TEMP/apks"
+          find "$project_dir/CubiqLauncher/build/outputs/apk/release" -maxdepth 1 -type f -name '*.apk' \
+            -exec cp '{}' "$RUNNER_TEMP/apks/" \;
+
+          if [ -z "$(ls -A "$RUNNER_TEMP/apks")" ]; then
+            echo "Build finished but no release APK was found."
+            exit 1
+          fi
+          ls -lh "$RUNNER_TEMP/apks"
+
+      - name: Upload APK artifact (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk-${{ matrix.arch }}
+          path: ${{ runner.temp }}/apks/*.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: Upload APKs to Release
+    needs: build
+    if: success()
+    runs-on: ubuntu-latest
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ inputs.release_tag || 'cubic' }}
+
+    steps:
+      - name: Download built APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-apk-*
+          path: ${{ runner.temp }}/artifacts
+          merge-multiple: true
+
+      - name: Upload APKs to GitHub Release
+        run: |
+          shopt -s nullglob
+          apks=("$RUNNER_TEMP"/artifacts/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "No APK artifacts found to upload."
+            exit 1
+          fi
+          ls -lh "${apks[@]}"
+          gh release upload "$RELEASE_TAG" "${apks[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
